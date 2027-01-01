@@ -14,8 +14,47 @@ import {
 } from 'lucide-react'
 import { BoundingBoxPreview } from '@/components/BoundingBoxPreview'
 import { FreshnessBadge } from '@/components/FreshnessBadge'
-import { getReportPdfUrl, resolveMediaUrl, scanFoodImage } from '@/services/api'
+import { getFriendlyApiError, getReportPdfUrl, resolveMediaUrl, scanFoodImage } from '@/services/api'
 import type { InspectionRecord } from '@/types/food'
+
+const SAMPLE_PRODUCE: { label: string; filename: string; bg: string; fg: string; spots?: string }[] = [
+  { label: 'Sample: Fresh Apple', filename: 'sample_fresh_apple.png', bg: '#dc2626', fg: '#15803d' },
+  { label: 'Sample: Overripe Banana', filename: 'sample_overripe_banana.png', bg: '#eab308', fg: '#78350f', spots: '#713f12' },
+  { label: 'Sample: Spoiled Orange', filename: 'sample_spoiled_orange.png', bg: '#9a3412', fg: '#3f2e18', spots: '#292524' },
+]
+
+function buildSampleProduceFile(preset: (typeof SAMPLE_PRODUCE)[number]): Promise<File> {
+  return new Promise((resolve) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 256
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#fafaf9'
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.fillStyle = preset.bg
+    ctx.beginPath()
+    ctx.arc(128, 134, 72, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = preset.fg
+    ctx.fillRect(124, 46, 8, 22)
+    if (preset.spots) {
+      ctx.fillStyle = preset.spots
+      for (const [x, y, r] of [
+        [105, 118, 14],
+        [148, 145, 18],
+        [122, 162, 11],
+      ]) {
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    canvas.toBlob(
+      (blob) => resolve(new File([blob!], preset.filename, { type: 'image/png' })),
+      'image/png'
+    )
+  })
+}
 
 export function FoodScannerPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -98,10 +137,7 @@ export function FoodScannerPage() {
       const data = await scanFoodImage(selectedFile, confidenceThreshold)
       setResult(data)
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Scan failed. Make sure the FastAPI backend is running on port 8000.'
-      setError(msg)
+      setError(getFriendlyApiError(err, 'Scan failed while waking or reaching the AI engine. Please retry.'))
     } finally {
       setScanning(false)
     }
@@ -118,23 +154,37 @@ export function FoodScannerPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Food Quality Scanner</h1>
+          <h1 className="text-2xl font-bold tracking-tight">QC Produce Scanner</h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Upload a fruit or vegetable photo or capture via webcam for real-time YOLOv8 detection
-            and freshness analysis.
+            Upload a fruit or vegetable photo, use a sample preset, or capture via webcam for freshness grading.
           </p>
         </div>
-        {result && (
-          <a
-            href={getReportPdfUrl(result.inspection_id)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--bg-tertiary)]"
-          >
-            <Download className="h-4 w-4 text-[var(--accent-primary)]" />
-            Download PDF Report
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {SAMPLE_PRODUCE.map((preset) => (
+            <button
+              key={preset.filename}
+              type="button"
+              onClick={async () => {
+                const file = await buildSampleProduceFile(preset)
+                handleFileSelected(file)
+              }}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]"
+            >
+              {preset.label}
+            </button>
+          ))}
+          {result && (
+            <a
+              href={getReportPdfUrl(result.inspection_id)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold hover:bg-[var(--bg-tertiary)]"
+            >
+              <Download className="h-4 w-4 text-[var(--accent-primary)]" />
+              Download PDF Report
+            </a>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -307,10 +357,30 @@ export function FoodScannerPage() {
             <>
               {/* Freshness Summary Card */}
               <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3 py-2 text-xs">
+                  <span>
+                    <strong className="text-[var(--text-muted)]">ERP Disposition:</strong>{' '}
+                    <span className="font-bold">
+                      {result.freshness_status === 'Fresh'
+                        ? 'APPROVED FOR INVENTORY'
+                        : result.freshness_status === 'Moderately Fresh'
+                          ? 'QUARANTINE · PRIORITY SALE'
+                          : 'REJECTED · DISCARD LOT'}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[var(--text-secondary)]">
+                    Shelf-Life:{' '}
+                    {result.freshness_status === 'Fresh'
+                      ? '5–7 days'
+                      : result.freshness_status === 'Moderately Fresh'
+                        ? '1–2 days'
+                        : '0 days'}
+                  </span>
+                </div>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-mono text-xs text-[var(--text-muted)]">
-                      {result.inspection_id}
+                      Lot ID: {result.inspection_id}
                     </p>
                     <h2 className="mt-0.5 text-xl font-bold">{result.food_category}</h2>
                   </div>

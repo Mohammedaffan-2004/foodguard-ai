@@ -6,10 +6,13 @@ import type { HealthResponse, ModelStatusResponse } from '@/types/food'
 export function AboutSettingsPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [models, setModels] = useState<ModelStatusResponse | null>(null)
+  const [checked, setChecked] = useState(false)
 
   useEffect(() => {
-    getHealth().then(setHealth).catch(() => null)
-    getModelStatus().then(setModels).catch(() => null)
+    Promise.allSettled([
+      getHealth().then(setHealth),
+      getModelStatus().then(setModels),
+    ]).finally(() => setChecked(true))
   }, [])
 
   return (
@@ -31,7 +34,7 @@ export function AboutSettingsPage() {
             <p>
               <strong>Object Detector:</strong>{' '}
               <span className="font-mono">{models?.detector.model || 'yolov8n.pt'}</span> (
-              {models?.detector.loaded || 'checking'})
+              {models?.detector.loaded || (checked ? 'lazy / standby' : 'checking...')})
             </p>
             <p>
               <strong>Supported Bounding-Box Produce:</strong>{' '}
@@ -58,10 +61,10 @@ export function AboutSettingsPage() {
             </p>
             <p>
               <strong>Database Engine:</strong>{' '}
-              <span className="font-mono">{health?.database || 'checking'}</span>
+              <span className="font-mono">{health?.database || (checked ? 'Unavailable' : 'checking...')}</span>
             </p>
             <p>
-              <strong>Environment:</strong> {health?.environment || 'development'}
+              <strong>Environment:</strong> {health?.environment || (checked ? 'production' : 'checking...')}
             </p>
           </div>
         </div>

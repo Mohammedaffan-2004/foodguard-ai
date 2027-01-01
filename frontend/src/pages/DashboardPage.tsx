@@ -22,11 +22,11 @@ import {
   YAxis,
 } from 'recharts'
 import { FreshnessBadge } from '@/components/FreshnessBadge'
-import { getAnalytics, resolveMediaUrl } from '@/services/api'
+import { getAnalytics, getExportCsvUrl, getFriendlyApiError, resolveMediaUrl } from '@/services/api'
 import type { AnalyticsSummary } from '@/types/food'
 
 const PIE_COLORS: Record<string, string> = {
-  Fresh: '#16a34a',
+  Fresh: '#15803d',
   'Moderately Fresh': '#d97706',
   Spoiled: '#dc2626',
 }
@@ -57,8 +57,8 @@ export function DashboardPage() {
       .then((data) => {
         if (active) setAnalytics(data)
       })
-      .catch(() => {
-        if (active) setError('Unable to reach FoodGuard AI backend. Start FastAPI on port 8000.')
+      .catch((err) => {
+        if (active) setError(getFriendlyApiError(err, 'Waking up Render AI backend — refresh in a few seconds if cold-starting.'))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -70,26 +70,33 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner */}
-      <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-6 sm:flex-row sm:items-center">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)]">
-            <Sparkles className="h-3.5 w-3.5" />
-            Intelligent Food Quality &amp; Freshness Detection
+      {/* ERP Header */}
+      <section className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5 sm:flex-row sm:items-center">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
+            <Sparkles className="h-3 w-3" />
+            Food-Safety Quality Control ERP
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Welcome to FoodGuard AI</h1>
-          <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
-            Inspect fruits and vegetables using YOLOv8 object detection and ResNet-18 freshness
-            classification, then get tailored storage and handling guidance.
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">QC Operations &amp; Lot Ledger</h1>
+          <p className="max-w-2xl text-xs text-[var(--text-secondary)] sm:text-sm">
+            Real-time produce inspection, freshness grading, shelf-life triage, and audit-ready PDF/CSV reporting.
           </p>
         </div>
-        <Link
-          to="/scanner"
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)]"
-        >
-          <Camera className="h-4 w-4" />
-          Quick Food Scan
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={getExportCsvUrl()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
+          >
+            Export QC CSV
+          </a>
+          <Link
+            to="/scanner"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)]"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            New QC Scan
+          </Link>
+        </div>
       </section>
 
       {error && (
@@ -98,27 +105,27 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* KPI Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* ERP KPI Cards */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiBox
-          label="Total Inspections"
+          label="Total Lots Inspected"
           value={loading ? '...' : String(analytics?.total_inspections ?? 0)}
-          icon={<ScanLine className="h-5 w-5 text-[var(--accent-primary)]" />}
+          icon={<ScanLine className="h-4 w-4 text-[var(--accent-primary)]" />}
         />
         <KpiBox
-          label="Fresh Produce"
+          label="Approved (Fresh)"
           value={loading ? '...' : String(analytics?.fresh_count ?? 0)}
-          icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+          icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
         />
         <KpiBox
-          label="Moderately Fresh"
+          label="Quarantine (Moderate)"
           value={loading ? '...' : String(analytics?.moderately_fresh_count ?? 0)}
-          icon={<AlertTriangle className="h-5 w-5 text-amber-600" />}
+          icon={<AlertTriangle className="h-4 w-4 text-amber-600" />}
         />
         <KpiBox
-          label="Spoiled Detected"
+          label="Rejected (Spoiled)"
           value={loading ? '...' : String(analytics?.spoiled_count ?? 0)}
-          icon={<XCircle className="h-5 w-5 text-red-600" />}
+          icon={<XCircle className="h-4 w-4 text-red-600" />}
         />
       </section>
 
@@ -137,6 +144,7 @@ export function DashboardPage() {
                     innerRadius={55}
                     outerRadius={88}
                     paddingAngle={3}
+                    isAnimationActive={false}
                   >
                     {analytics.freshness_distribution.map((entry) => (
                       <Cell key={entry.status} fill={PIE_COLORS[entry.status] || '#16a34a'} />
@@ -170,57 +178,90 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Recent Inspections & Storage Tips */}
+      {/* ERP Quality Control Lot Ledger & Storage Tips */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5 lg:col-span-2">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold">Recent Food Inspections</h2>
+            <h2 className="text-base font-semibold">Quality Control Lot Ledger</h2>
             <Link
               to="/history"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
             >
-              View all <ArrowRight className="h-3.5 w-3.5" />
+              Full Ledger <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           {analytics && analytics.recent_inspections.length > 0 ? (
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {analytics.recent_inspections.map((item) => (
-                <Link
-                  key={item.inspection_id}
-                  to={`/history/${item.inspection_id}`}
-                  className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-[var(--bg-secondary)]"
-                >
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={resolveMediaUrl(item.image_url)}
-                      alt={item.food_category}
-                      className="h-11 w-11 rounded-lg border border-[var(--border-subtle)] object-cover"
-                    />
-                    <div>
-                      <p className="text-sm font-medium">{item.food_category}</p>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {new Date(item.created_at).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="hidden font-mono text-xs text-[var(--text-secondary)] sm:inline">
-                      {(item.freshness_confidence * 100).toFixed(1)}%
-                    </span>
-                    <FreshnessBadge status={item.freshness_status} />
-                  </div>
-                </Link>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[540px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                    <th className="py-2 pr-3 font-semibold">Lot ID</th>
+                    <th className="py-2 pr-3 font-semibold">Produce</th>
+                    <th className="py-2 pr-3 font-semibold">Freshness</th>
+                    <th className="py-2 pr-3 font-semibold">Disposition</th>
+                    <th className="py-2 pr-3 font-semibold">Shelf-Life Est.</th>
+                    <th className="py-2 font-semibold">Conf.</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
+                  {analytics.recent_inspections.map((item) => {
+                    const disp =
+                      item.freshness_status === 'Fresh'
+                        ? { label: 'APPROVED', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                        : item.freshness_status === 'Moderately Fresh'
+                          ? { label: 'QUARANTINE', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+                          : { label: 'REJECTED', cls: 'bg-red-50 text-red-700 border-red-200' }
+                    const shelf =
+                      item.freshness_status === 'Fresh'
+                        ? '5–7 days'
+                        : item.freshness_status === 'Moderately Fresh'
+                          ? '1–2 days'
+                          : '0 days (Discard)'
+                    return (
+                      <tr key={item.inspection_id} className="hover:bg-[var(--bg-secondary)]">
+                        <td className="py-2.5 pr-3 font-mono font-semibold">
+                          <Link
+                            to={`/history/${item.inspection_id}`}
+                            className="text-[var(--accent-primary)] hover:underline"
+                          >
+                            {item.inspection_id}
+                          </Link>
+                        </td>
+                        <td className="py-2.5 pr-3 font-medium">
+                          <div className="flex items-center gap-2">
+                            <img
+                              src={resolveMediaUrl(item.image_url)}
+                              alt={item.food_category}
+                              className="h-7 w-7 rounded border border-[var(--border-subtle)] object-cover"
+                            />
+                            <span>{item.food_category}</span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <FreshnessBadge status={item.freshness_status} />
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${disp.cls}`}>
+                            {disp.label}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{shelf}</td>
+                        <td className="py-2.5 font-mono">{(item.freshness_confidence * 100).toFixed(1)}%</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center">
-              <p className="text-sm text-[var(--text-secondary)]">No inspections recorded yet.</p>
+              <p className="text-sm text-[var(--text-secondary)]">No QC lots inspected yet.</p>
               <Link
                 to="/scanner"
                 className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-primary)] hover:underline"
               >
-                Scan your first fruit or vegetable <ArrowRight className="h-4 w-4" />
+                Run your first QC produce scan <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           )}

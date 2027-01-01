@@ -1,3 +1,4 @@
+import gc
 import logging
 import threading
 from typing import Dict, List, Optional, Tuple
@@ -62,10 +63,14 @@ class FoodDetectionService:
         }
 
     def detect_produce(self, image: Image.Image, conf_threshold: float = 0.30) -> Tuple[List[RawDetection], str]:
-        """Run YOLOv8n on the image and return produce detections + mode."""
-        model = self._get_model()
-        img_w, img_h = image.size
-        results = model.predict(source=image, conf=conf_threshold, verbose=False)
+        """Run YOLOv8n on the image and return produce detections + mode (with safe fallback)."""
+        try:
+            model = self._get_model()
+            img_w, img_h = image.size
+            results = model.predict(source=image, conf=conf_threshold, verbose=False)
+        except Exception as exc:
+            logger.warning("YOLOv8 inference unavailable, using full-image fallback: %s", exc)
+            return [], "full_image_classification_fallback"
 
         detections: List[RawDetection] = []
         if results and len(results) > 0 and results[0].boxes is not None:
@@ -101,8 +106,10 @@ class FoodDetectionService:
 
         if detections:
             detections.sort(key=lambda d: d.confidence, reverse=True)
+            gc.collect()
             return detections, "yolov8_object_detection"
 
+        gc.collect()
         return [], "full_image_classification_fallback"
 
 

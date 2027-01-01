@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
-from io import BytesIO
+import csv
+from io import BytesIO, StringIO
 import uuid
 from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
@@ -154,6 +155,53 @@ async def list_inspections(
         freshness=freshness, category=category, limit=limit
     )
     return InspectionListResponse(items=items, total=len(items))
+
+
+@router.get("/inspections/export.csv")
+async def export_inspections_csv() -> Response:
+    items = await inspection_repository.list_inspections(limit=500)
+    buf = StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "Lot / Inspection ID",
+            "Food Category",
+            "Freshness Status",
+            "ERP Disposition",
+            "Shelf-Life Estimate",
+            "Freshness Confidence (%)",
+            "Detector Model",
+            "Created At",
+        ]
+    )
+    for it in items:
+        disp = (
+            "APPROVED"
+            if it.freshness_status == "Fresh"
+            else ("QUARANTINE" if it.freshness_status == "Moderately Fresh" else "REJECTED")
+        )
+        shelf = (
+            "5-7 days (Chilled)"
+            if it.freshness_status == "Fresh"
+            else ("1-2 days (Priority Use)" if it.freshness_status == "Moderately Fresh" else "0 days (Discard)")
+        )
+        writer.writerow(
+            [
+                it.inspection_id,
+                it.food_category,
+                it.freshness_status,
+                disp,
+                shelf,
+                round(it.freshness_confidence * 100, 1),
+                it.model_info.detector_model,
+                it.created_at.isoformat(),
+            ]
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="foodguard_qc_ledger.csv"'},
+    )
 
 
 @router.get("/inspections/{inspection_id}", response_model=InspectionRecord)

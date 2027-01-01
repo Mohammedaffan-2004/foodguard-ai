@@ -62,43 +62,56 @@ export function AnalyticsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5">
           <h2 className="mb-4 text-base font-semibold">Freshness Breakdown</h2>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={data?.freshness_distribution ?? []}
-                  dataKey="count"
-                  nameKey="status"
-                  innerRadius={60}
-                  outerRadius={95}
-                  paddingAngle={3}
-                >
-                  {(data?.freshness_distribution ?? []).map((entry) => (
-                    <Cell key={entry.status} fill={STATUS_COLORS[entry.status] || '#16a34a'} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          {data && data.total_inspections > 0 ? (
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={data.freshness_distribution}
+                    dataKey="count"
+                    nameKey="status"
+                    innerRadius={60}
+                    outerRadius={95}
+                    paddingAngle={3}
+                    isAnimationActive={false}
+                  >
+                    {data.freshness_distribution.map((entry) => (
+                      <Cell key={entry.status} fill={STATUS_COLORS[entry.status] || '#15803d'} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="py-20 text-center text-sm text-[var(--text-muted)]">
+              No QC inspections recorded yet — scan produce in Food Scanner to populate charts.
+            </p>
+          )}
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5">
           <h2 className="mb-4 text-base font-semibold">Produce Categories Inspected</h2>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data?.category_distribution ?? []}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="category" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#16a34a" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {data && data.category_distribution.length > 0 ? (
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.category_distribution}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                  <XAxis dataKey="category" tick={{ fontSize: 12 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#15803d" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="py-20 text-center text-sm text-[var(--text-muted)]">
+              No produce categories recorded yet.
+            </p>
+          )}
         </div>
       </div>
 

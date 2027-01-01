@@ -62,6 +62,19 @@ export async function deleteInspection(inspectionId: string): Promise<void> {
   await client.delete(`/inspections/${inspectionId}`)
 }
 
+export function getFriendlyApiError(err: unknown, fallback = 'Service is waking up or temporarily unreachable.'): string {
+  if (axios.isAxiosError(err)) {
+    const detail = err.response?.data?.detail
+    if (typeof detail === 'string' && detail.trim()) return detail
+    if (err.code === 'ECONNABORTED') return 'Request timed out while waking the AI engine. Please retry.'
+  }
+  return fallback
+}
+
+export function getExportCsvUrl(): string {
+  return `${API_V1}/inspections/export.csv`
+}
+
 export function getReportPdfUrl(inspectionId: string): string {
   return `${API_V1}/inspections/${inspectionId}/report`
 }
