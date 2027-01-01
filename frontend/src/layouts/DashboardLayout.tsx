@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
+  Apple,
   BarChart3,
   Camera,
   ClipboardList,
   FileText,
   Info,
   LayoutDashboard,
-  Leaf,
   Menu,
   Moon,
   Sun,
@@ -60,12 +60,12 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
               <Menu className="h-4 w-4" />
             </button>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-white">
-                <Leaf className="h-4 w-4" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-700 to-amber-600 text-white shadow-xs">
+                <Apple className="h-4 w-4" />
               </div>
               <div>
                 <p className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
-                  FoodGuard <span className="text-[var(--accent-primary)]">ERP</span>
+                  FoodGuard <span className="text-[var(--accent-primary)]">AI</span>
                 </p>
                 <p className="hidden text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)] sm:block">
                   Food Safety &amp; Quality Control
@@ -141,7 +141,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
           <div className="relative z-10 flex w-64 max-w-[80vw] flex-col bg-[var(--bg-primary)] p-4 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <span className="text-sm font-bold">FoodGuard ERP</span>
+              <span className="text-sm font-bold">FoodGuard AI</span>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}

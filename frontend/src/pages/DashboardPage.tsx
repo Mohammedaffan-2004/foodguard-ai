@@ -75,7 +75,7 @@ export function DashboardPage() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
             <Sparkles className="h-3 w-3" />
-            Food-Safety Quality Control ERP
+            Food-Safety Quality Control
           </div>
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">QC Operations &amp; Lot Ledger</h1>
           <p className="max-w-2xl text-xs text-[var(--text-secondary)] sm:text-sm">
