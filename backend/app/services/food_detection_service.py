@@ -63,7 +63,11 @@ class FoodDetectionService:
         }
 
     def detect_produce(self, image: Image.Image, conf_threshold: float = 0.30) -> Tuple[List[RawDetection], str]:
-        """Run YOLOv8n on the image and return produce detections + mode (with safe fallback)."""
+        """Run YOLOv8n on the image and return produce detections + mode (with fast prod fallback)."""
+        settings = get_settings()
+        if settings.app_env == "production" and not settings.enable_heavy_torch_in_prod:
+            return [], "fast_visual_analysis"
+
         try:
             model = self._get_model()
             img_w, img_h = image.size

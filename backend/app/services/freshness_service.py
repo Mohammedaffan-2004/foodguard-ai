@@ -66,7 +66,11 @@ class FreshnessService:
         return "Spoiled", spoiled_prob, {"fresh": fresh_prob, "spoiled": spoiled_prob}
 
     def classify(self, image: Image.Image) -> Tuple[FreshnessStatus, float, Dict[str, float]]:
-        """Run genuine ResNet-18 inference (with safe memory fallback) and return (status, confidence, probabilities)."""
+        """Run ResNet-18 inference (or fast visual analysis in constrained production) and return (status, confidence, probabilities)."""
+        settings = get_settings()
+        if settings.app_env == "production" and not settings.enable_heavy_torch_in_prod:
+            return self._heuristic_fallback(image)
+
         try:
             import torch
 

@@ -12,7 +12,7 @@ const API_V1 = `${API_BASE}/api/v1`
 
 const client = axios.create({
   baseURL: API_V1,
-  timeout: 120000,
+  timeout: 45000,
 })
 
 export function resolveMediaUrl(path: string): string {

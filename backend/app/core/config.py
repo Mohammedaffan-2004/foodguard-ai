@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     default_confidence_threshold: float = 0.30
     yolo_model_name: str = "yolov8n.pt"
     freshness_model_id: str = "ausjahk/fruits-fresh-rotten-from-scratch"
+    enable_heavy_torch_in_prod: bool = False
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
