@@ -48,15 +48,50 @@ class FreshnessService:
             "error": self._load_error or "",
         }
 
-    def _heuristic_fallback(self, image: Image.Image) -> Tuple[FreshnessStatus, float, Dict[str, float]]:
-        """Lightweight color-and-luminance fallback when deep model memory is constrained."""
+    def classify_produce_hint(self, image: Image.Image) -> str:
+        """Estimate produce category from foreground hue when YOLO is disabled on free tier."""
         arr = np.asarray(image.convert("RGB").resize((96, 96)), dtype=np.float32) / 255.0
         r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+        max_c = np.maximum(np.maximum(r, g), b)
+        min_c = np.minimum(np.minimum(r, g), b)
+        sat = np.where(max_c > 1e-5, (max_c - min_c) / max_c, 0.0)
+        fg = (max_c < 0.90) | (sat > 0.14)
+        if not np.any(fg):
+            return "Produce (General)"
+        rm, gm, bm = float(np.mean(r[fg])), float(np.mean(g[fg])), float(np.mean(b[fg]))
+        if rm > 0.45 and gm > 0.40 and bm < 0.30:
+            return "Banana"
+        if rm > 0.48 and gm < 0.35 and bm < 0.30:
+            return "Apple"
+        if rm > 0.55 and 0.28 <= gm <= 0.45 and bm < 0.25:
+            return "Orange"
+        if gm > rm and gm > bm:
+            return "Broccoli / Green Produce"
+        return "Produce (General)"
+
+    def _heuristic_fallback(self, image: Image.Image) -> Tuple[FreshnessStatus, float, Dict[str, float]]:
+        """Foreground-masked visual freshness analyzer (ignores white background)."""
+        arr = np.asarray(image.convert("RGB").resize((96, 96)), dtype=np.float32) / 255.0
+        r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+        max_c = np.maximum(np.maximum(r, g), b)
+        min_c = np.minimum(np.minimum(r, g), b)
+        sat = np.where(max_c > 1e-5, (max_c - min_c) / max_c, 0.0)
         brightness = (r + g + b) / 3.0
-        dark_spots = float(np.mean(brightness < 0.22))
-        brown_spots = float(np.mean((r > g) & (g > b) & (brightness < 0.42)))
-        vibrant = float(np.mean((np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)) > 0.22))
-        spoil_score = min(0.95, max(0.05, 0.55 * dark_spots + 0.55 * brown_spots + 0.15 * (1.0 - vibrant)))
+
+        # Mask out white/light-gray background pixels
+        fg = (brightness < 0.88) | (sat > 0.14)
+        if np.sum(fg) < 20:
+            fg = np.ones_like(brightness, dtype=bool)
+
+        fg_bright = brightness[fg]
+        fg_r, fg_g, fg_b = r[fg], g[fg], b[fg]
+        fg_sat = sat[fg]
+
+        dark_spots = float(np.mean(fg_bright < 0.26))
+        brown_spots = float(np.mean((fg_r > fg_g) & (fg_g >= fg_b) & (fg_bright < 0.48) & (fg_sat < 0.55)))
+        fresh_vibrant = float(np.mean((fg_sat > 0.30) & (fg_bright >= 0.35)))
+
+        spoil_score = min(0.95, max(0.05, 0.65 * dark_spots + 0.65 * brown_spots + 0.25 * (1.0 - fresh_vibrant)))
         fresh_prob = round(1.0 - spoil_score, 4)
         spoiled_prob = round(spoil_score, 4)
         if fresh_prob >= 0.72:

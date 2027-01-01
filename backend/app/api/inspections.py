@@ -84,7 +84,11 @@ async def scan_food_image(
     else:
         # Full-image freshness classification when no COCO produce box is matched
         f_status, f_conf, f_probs = freshness_service.classify(image)
-        food_category = "Produce (General)"
+        food_category = (
+            freshness_service.classify_produce_hint(image)
+            if detection_mode == "fast_visual_analysis"
+            else "Produce (General)"
+        )
         freshness_status = f_status
         overall_confidence = f_conf
         freshness_confidence = f_conf
